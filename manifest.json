@@ -1,6 +1,6 @@
 {
-  "name": "MRRH Biomedical Inventory",
-  "short_name": "MRRH Inventory",
+  "name": "MRRH Workshop",
+  "short_name": "MRRH Workshop",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#F7F5F0",

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MRRH Biomedical Inventory</title>
+<title>MRRH Workshop</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#15263D">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
-  
+
   :root{
     --ink:#15263D; --slate:#44607A; --paper:#F7F5F0; --paper-2:#EFEBE2;
     --amber:#D98E2B; --good:#2F7A4D; --alert:#B5482F; --line:#D8D3C5;
@@ -106,6 +106,29 @@
   .name-gate .box{background:#fff; padding:26px; border-radius:8px; max-width:320px; width:90%;}
   .name-gate h3{margin:0 0 4px; font-size:15px;}
   .name-gate p{font-size:12.5px; color:var(--slate); margin:0 0 14px;}
+
+  /* Job cards */
+  .subnav{display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap;}
+  .subnav button{font-family:var(--mono); font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; padding:8px 14px; border:1px solid var(--line); background:#fff; color:var(--slate); border-radius:4px; cursor:pointer;}
+  .subnav button.active{background:var(--ink); color:var(--paper); border-color:var(--ink);}
+  .jsub{display:none;} .jsub.active{display:block;}
+  textarea{resize:vertical; min-height:70px;}
+  .pick-results{border:1px solid var(--line); border-radius:4px; background:#fff; margin-top:4px; max-height:260px; overflow:auto; display:none;}
+  .pick-item{padding:8px 10px; border-bottom:1px solid var(--paper-2); cursor:pointer; font-size:12.5px; display:flex; gap:8px; align-items:center;}
+  .pick-item:hover{background:var(--paper-2);}
+  .pick-item .meta{margin-left:auto; color:var(--slate); font-family:var(--mono); font-size:10.5px; text-align:right;}
+  .link-chip{display:none; align-items:center; gap:8px; margin-top:8px; font-family:var(--mono); font-size:11px; background:var(--paper-2); border:1px solid var(--line); padding:5px 10px; border-radius:4px;}
+  .link-chip button{border:none; background:none; color:var(--alert); cursor:pointer; font-family:var(--mono); font-size:11px; text-decoration:underline;}
+  .dyn-row{display:grid; gap:8px; align-items:end; margin-bottom:8px;}
+  .dyn-row.tech{grid-template-columns:2fr 1fr 1.4fr 32px;}
+  .dyn-row.part{grid-template-columns:3fr 1fr 32px;}
+  @media (max-width:560px){ .dyn-row.tech{grid-template-columns:1fr 1fr 32px;} .dyn-row.tech > :first-child{grid-column:1/-1;} }
+  .x-btn{height:36px; border:1px solid var(--line); background:#fff; color:var(--alert); border-radius:4px; cursor:pointer;}
+  .badge{display:inline-block; font-family:var(--mono); font-size:10.5px; padding:2px 7px; border-radius:3px; color:#fff;}
+  .badge.Open{background:var(--amber);} .badge.Completed{background:var(--good);}
+  .req{color:var(--alert);}
+  .mini-btn{font-family:var(--mono); font-size:10.5px; padding:4px 8px; border:1px solid var(--ink); background:#fff; color:var(--ink); border-radius:3px; cursor:pointer; margin-right:4px;}
+  .mini-btn:hover{background:var(--ink); color:var(--paper);}
 </style>
 </head>
 <body>
@@ -124,7 +147,7 @@
   <header>
     <div class="brand">
       <span class="eyebrow">MRRH Biomedical Workshop</span>
-      <h1>Equipment Inventory</h1>
+      <h1>MRRH Workshop</h1>
     </div>
     <div style="display:flex; align-items:center; gap:18px;">
       <div class="user-badge">
@@ -144,6 +167,7 @@
     <button class="active" data-tab="entry">New Entry</button>
     <button data-tab="dashboard">Dashboard</button>
     <button data-tab="export">Export</button>
+    <button data-tab="jobs">Job Cards</button>
   </nav>
 
   <!-- ENTRY -->
@@ -176,12 +200,12 @@
         <div class="field">
           <label>Condition</label>
           <select id="f_cond">
-            <option value="A">A — Good And In Use</option>
-            <option value="B">B — Good But Not In Use</option>
-            <option value="C">C — In Use But Needs Repair</option>
-            <option value="D">D — In Use But Needs Replacement(Old Or Obsolete)</option>
-            <option value="E">E — Out Of Order But Repairable</option>
-            <option value="F">F — Out Of Order And Should Be Replaced</option>
+            <option value="A">A — Good and in Use</option>
+            <option value="B">B — Functional, needs minor repair</option>
+            <option value="C">C — Not functional, repairable</option>
+            <option value="D">D — Not functional, unrepairable</option>
+            <option value="E">E — Not installed</option>
+            <option value="F">F — Missing or stolen</option>
           </select>
         </div>
       </div>
@@ -253,27 +277,124 @@
     </div>
   </div>
 
+  <!-- JOB CARDS -->
+  <div class="panel" id="panel-jobs">
+    <div class="subnav">
+      <button class="active" data-sub="new">New card</button>
+      <button data-sub="all">All cards</button>
+      <button data-sub="stats">Stats</button>
+    </div>
+
+    <div class="jsub active" id="jsub-new">
+      <div class="card">
+        <h2 id="jobFormTitle">Job card</h2>
+        <div class="field">
+          <label>Find equipment in the inventory (name, serial, engravement #, model, department)</label>
+          <input id="j_search" placeholder="Start typing to search…" autocomplete="off" />
+          <div class="pick-results" id="j_results"></div>
+          <div class="link-chip" id="j_link"><span id="j_linkText"></span><button id="j_unlink" type="button">unlink</button></div>
+        </div>
+        <div class="grid cols-3">
+          <div class="field"><label>Department <span class="req">*</span></label><input id="j_dept" list="deptList" /></div>
+          <div class="field"><label>Level</label><input id="j_level" /></div>
+          <div class="field"><label>Room</label><input id="j_room" /></div>
+        </div>
+        <div class="grid cols-3">
+          <div class="field"><label>Equipment <span class="req">*</span></label><input id="j_name" /></div>
+          <div class="field"><label>Model</label><input id="j_model" /></div>
+          <div class="field"><label>Serial No.</label><input id="j_serial" /></div>
+        </div>
+        <div class="grid cols-3">
+          <div class="field"><label>Engravement #</label><input id="j_engr" /></div>
+          <div class="field"><label>Complaint form no.</label><input id="j_complaint" /></div>
+          <div class="field"><label>Sticker on equipment</label><select id="j_before"><option value="">— none —</option><option value="A">A — Good and in Use</option><option value="B">B — Functional, needs minor repair</option><option value="C">C — Not functional, repairable</option><option value="D">D — Not functional, unrepairable</option><option value="E">E — Not installed</option><option value="F">F — Missing or stolen</option></select></div>
+        </div>
+        <div class="field"><label>Fault detected <span class="req">*</span></label><textarea id="j_fault"></textarea></div>
+        <div class="field"><label>Work done details</label><textarea id="j_work"></textarea></div>
+
+        <label>Technicians (up to 3)</label>
+        <div id="j_techs"></div>
+        <div class="btn-row" style="margin:0 0 16px;"><button class="btn ghost" id="addTech" type="button">+ Technician</button></div>
+
+        <label>Spare parts used</label>
+        <div id="j_parts"></div>
+        <div class="btn-row" style="margin:0 0 16px;"><button class="btn ghost" id="addPart" type="button">+ Spare part</button></div>
+
+        <div class="grid cols-3">
+          <div class="field"><label>New equipment sticker</label><select id="j_after"><option value="">— none —</option><option value="A">A — Good and in Use</option><option value="B">B — Functional, needs minor repair</option><option value="C">C — Not functional, repairable</option><option value="D">D — Not functional, unrepairable</option><option value="E">E — Not installed</option><option value="F">F — Missing or stolen</option></select></div>
+          <div class="field"><label>Endorsed by (name)</label><input id="j_endName" /></div>
+          <div class="field"><label>Endorsed by (title)</label><input id="j_endTitle" /></div>
+        </div>
+        <div class="grid cols-3">
+          <div class="field"><label>Status</label><select id="j_status"><option value="Open">Open</option><option value="Completed">Completed</option></select></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn amber" id="saveJob">+ Save job card</button>
+          <button class="btn ghost" id="saveJobEdit" style="display:none;">Save changes</button>
+          <button class="btn ghost" id="cancelJobEdit" style="display:none;">Cancel</button>
+        </div>
+        <p style="font-size:11.5px; color:var(--slate); margin:12px 0 0;">Signature and hospital stamp are added on the printed PDF by hand.</p>
+      </div>
+      <datalist id="deptList"></datalist>
+    </div>
+
+    <div class="jsub" id="jsub-all">
+      <div class="card">
+        <h2>Job cards <span style="font-weight:400; text-transform:none; letter-spacing:0;" id="jobInfo"></span></h2>
+        <div class="grid cols-3" style="margin-bottom:10px;">
+          <div class="field"><label>Department</label><select id="jf_dept"><option value="">All</option></select></div>
+          <div class="field"><label>Status</label><select id="jf_status"><option value="">All</option><option>Open</option><option>Completed</option></select></div>
+        </div>
+        <div class="btn-row" style="margin:0 0 12px;">
+          <button class="btn" id="jobsExcel">Register (.xlsx)</button>
+          <button class="btn amber" id="jobsPdf">Register (PDF)</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="dash">
+            <thead><tr><th>Job #</th><th>Date</th><th>Status</th><th>Department</th><th>Equipment</th><th>Serial</th><th>Engr. #</th><th>Fault</th><th>Technicians</th><th>Sticker</th><th>By</th><th></th></tr></thead>
+            <tbody id="jobBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="jsub" id="jsub-stats">
+      <div class="num-cards" id="jobNums"></div>
+      <div class="stats-grid">
+        <div class="stat-card"><h3>Jobs per department</h3><div class="bars" id="jobDeptChart"></div></div>
+        <div class="stat-card"><h3>Top spare parts (qty)</h3><div class="bars" id="jobPartsChart"></div></div>
+        <div class="stat-card"><h3>Jobs per day</h3><div class="bars" id="jobTrendChart"></div></div>
+      </div>
+      <div class="card">
+        <h2>Repeat faults <span style="font-weight:400; text-transform:none; letter-spacing:0;">(equipment with 2+ job cards)</span></h2>
+        <div id="repeatList"></div>
+      </div>
+    </div>
+  </div>
+
 </div>
 <div class="toast" id="toast"></div>
 
 <script>
 let equipment = [];
+let jobs = [];
 let pendingSync = []; // {dbKey, payload} - entries/edits/deletes waiting to push, mirrored in IndexedDB
 let online = navigator.onLine;
 let currentUser = '';
 const $ = id => document.getElementById(id);
-const API_URL = 'https://script.google.com/macros/s/AKfycby46P6onTco9dMfV_t9-O0vsNGaiupvLsVwfO-nsYeXDC6yIwApxE7Sig8CpNBI1uG4aQ/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxQbfAMR58FhvO_HnuAGpNU5QQ0EOqlecNusjDfvBai3Rk9qUlw7RxC0TYb68fPyIINbg/exec';
 
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2600); }
 
 /* ===== IndexedDB: survives closing the tab/app, unlike plain JS arrays ===== */
 function idbOpen(){
   return new Promise((res,rej)=>{
-    const req = indexedDB.open('mrrh_inventory_db', 1);
+    const req = indexedDB.open('mrrh_inventory_db', 2);
     req.onupgradeneeded = ()=>{
       const db = req.result;
       if(!db.objectStoreNames.contains('equipment')) db.createObjectStore('equipment', {keyPath:'ref'});
       if(!db.objectStoreNames.contains('pending')) db.createObjectStore('pending', {autoIncrement:true});
+      if(!db.objectStoreNames.contains('jobs')) db.createObjectStore('jobs', {keyPath:'jobNo'});
     };
     req.onsuccess = ()=>res(req.result);
     req.onerror = ()=>rej(req.error);
@@ -295,6 +416,11 @@ async function idbGetAllPending(){
   });
 }
 
+async function idbPutJob(j){ const db=await idbOpen(); return new Promise((res,rej)=>{ const tx=db.transaction('jobs','readwrite'); tx.objectStore('jobs').put(j); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }
+async function idbDeleteJob(no){ const db=await idbOpen(); return new Promise((res,rej)=>{ const tx=db.transaction('jobs','readwrite'); tx.objectStore('jobs').delete(no); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }
+async function idbClearJobs(){ const db=await idbOpen(); return new Promise((res,rej)=>{ const tx=db.transaction('jobs','readwrite'); tx.objectStore('jobs').clear(); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }
+async function idbGetAllJobs(){ const db=await idbOpen(); return new Promise((res,rej)=>{ const tx=db.transaction('jobs','readonly'); const req=tx.objectStore('jobs').getAll(); req.onsuccess=()=>res(req.result); req.onerror=()=>rej(req.error); }); }
+
 /* Register service worker so the app shell itself loads with zero signal */
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
@@ -303,13 +429,19 @@ if('serviceWorker' in navigator){
 /* ---- Load real data: try the server first, fall back to local cache if offline ---- */
 async function loadFromServer(){
   try{
-    const res = await fetch(API_URL + '?api=data&t=' + Date.now(), {cache:'no-store'});
+    const res = await fetch(API_URL + '?api=all&t=' + Date.now(), {cache:'no-store'});
     const json = await res.json();
     if(json.ok){
       equipment = json.data.map(e=>({...e, qty: e.qty || 1}));
       await idbClearEquipment();
       for(const item of equipment) await idbPutEquipment(item);
-      renderEqList();
+      if(json.jobs){
+        const localJobs = jobs.filter(j => typeof j.jobNo === 'string' && String(j.jobNo).startsWith('local-'));
+        jobs = [...json.jobs, ...localJobs];
+        await idbClearJobs();
+        for(const j of jobs) await idbPutJob(j);
+      }
+      renderEqList(); renderJobsIfActive();
       if(document.getElementById('panel-dashboard').classList.contains('active')) renderDashboard();
       toast('Loaded ' + equipment.length + ' items from the sheet.');
     } else {
@@ -319,7 +451,8 @@ async function loadFromServer(){
     online = false; updateStatus();
     const cached = await idbGetAllEquipment();
     equipment = cached;
-    renderEqList();
+    jobs = await idbGetAllJobs();
+    renderEqList(); renderJobsIfActive();
     toast(cached.length ? 'Offline — showing ' + cached.length + ' cached items.' : 'Offline — no cached data yet.');
   }
   await loadPendingFromIDB();
@@ -337,10 +470,17 @@ async function pollServer(){
   if(isPolling) return;
   isPolling = true;
   try{
-    const res = await fetch(API_URL + '?api=data&t=' + Date.now(), {cache:'no-store'});
+    const res = await fetch(API_URL + '?api=all&t=' + Date.now(), {cache:'no-store'});
     const json = await res.json();
     if(json.ok){
       online = true;
+      if(json.jobs){
+        const localJobs = jobs.filter(j => typeof j.jobNo === 'string' && String(j.jobNo).startsWith('local-'));
+        jobs = [...json.jobs, ...localJobs];
+        await idbClearJobs();
+        for(const j of jobs) await idbPutJob(j);
+        renderJobsIfActive();
+      }
       const localOptimistic = equipment.filter(e => typeof e.ref === 'string' && e.ref.startsWith('local-'));
       equipment = [...json.data.map(e=>({...e, qty: e.qty || 1})), ...localOptimistic];
       await idbClearEquipment();
@@ -406,6 +546,7 @@ document.querySelectorAll('nav.tabs button').forEach(btn=>{
     btn.classList.add('active'); $('panel-'+btn.dataset.tab).classList.add('active');
     if(btn.dataset.tab==='dashboard') renderDashboard();
     if(btn.dataset.tab==='export') renderExportPicker();
+    if(btn.dataset.tab==='jobs') renderJobs();
   });
 });
 
@@ -498,6 +639,7 @@ $('cancelEdit').addEventListener('click', exitEditMode);
 function enterEditMode(ref){
   const item = equipment.find(e=>e.ref===ref);
   if(!item) return;
+  if(String(ref).startsWith('local-')){ toast('Still syncing — try again in a moment.'); return; }
   editingRef = ref;
   $('f_dept').value=item.dept; $('f_room').value=item.room; $('f_name').value=item.name;
   $('f_type').value=item.type; $('f_model').value=item.model; $('f_serial').value=item.serial;
@@ -595,8 +737,8 @@ $('clearAllDepts').addEventListener('click', ()=>document.querySelectorAll('.dep
 function getSelectedDepts(){ return Array.from(document.querySelectorAll('.deptCheck:checked')).map(c=>c.value); }
 
 const TYPE_LEGEND = 'ME = Medical Equipment | MF = Medical Furniture | MI = Medical Instrument | HP = Hospital Plant';
-const COND_LEGEND_1 = 'A = Good And In Use | B = Good But Not In Use | C = In Use But Needs Repair';
-const COND_LEGEND_2 = 'D = In Use But Needs Replacement (Old or Obsolete) | E = Out of Order But Repairable | F = Out Of Order And Should Be Replaced (Cant Be Repaired, No Spare, Old or Obsolete';
+const COND_LEGEND_1 = 'A = Good and in use | B = Functional needs repair | C = Not functional but repairable';
+const COND_LEGEND_2 = 'D = Not functional unrepairable | E = Not installed | F = Missing or stolen';
 
 /* Export: real .xlsx binary with proper cell styling (works on desktop AND mobile) */
 $('exportExcel').addEventListener('click', async ()=>{
@@ -729,6 +871,313 @@ $('exportPdf').addEventListener('click', ()=>{
   toast('PDF downloaded.');
 });
 
+/* ================= JOB CARDS ================= */
+const esc = v => String(v==null?'':v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isLocal = v => String(v).startsWith('local-');
+let jobTechs = [{name:'',hours:'',contact:''}];
+let jobParts = [];
+let linkedRef = null;
+let editingJob = null;
+
+function renderJobsIfActive(){ if($('panel-jobs').classList.contains('active')) renderJobs(); }
+function renderJobs(){ refreshDeptList(); renderTechs(); renderParts(); renderJobTable(); renderJobStats(); }
+
+function refreshDeptList(){
+  const d = [...new Set([...equipment.map(e=>e.dept), ...jobs.map(j=>j.dept)].filter(Boolean))].sort();
+  $('deptList').innerHTML = d.map(x=>`<option value="${esc(x)}">`).join('');
+}
+
+document.querySelectorAll('.subnav button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.subnav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.jsub').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); $('jsub-'+b.dataset.sub).classList.add('active');
+  renderJobTable(); renderJobStats();
+}));
+
+/* equipment picker */
+$('j_search').addEventListener('input', ()=>{
+  const q = $('j_search').value.trim().toLowerCase();
+  const box = $('j_results');
+  if(!q){ box.style.display='none'; return; }
+  const toks = q.split(/\s+/);
+  const hits = equipment.filter(e=>{
+    const h = [e.name,e.serial,e.engr,e.model,e.dept,e.room].join(' ').toLowerCase();
+    return toks.every(t=>h.includes(t));
+  }).slice(0,8);
+  box.style.display='block';
+  box.innerHTML = hits.length ? hits.map(e=>`<div class="pick-item" data-ref="${esc(e.ref)}"><span class="chip ${esc(e.cond)}">${esc(e.cond)}</span><b>${esc(e.name)}</b><span class="meta">${esc(e.dept)}<br>${esc(e.serial||e.engr||'')}</span></div>`).join('')
+    : '<div class="pick-item" style="color:var(--slate)">No match — fill the fields below manually.</div>';
+});
+$('j_results').addEventListener('click', ev=>{
+  const it = ev.target.closest('.pick-item'); if(!it || !it.dataset.ref) return;
+  const e = equipment.find(x=>String(x.ref)===it.dataset.ref); if(!e) return;
+  $('j_dept').value=e.dept||''; $('j_room').value=(e.room&&e.room!=='N/A')?e.room:''; $('j_name').value=e.name||'';
+  $('j_model').value=e.model||''; $('j_serial').value=e.serial||''; $('j_engr').value=e.engr||''; $('j_before').value=e.cond||'';
+  setLink(isLocal(e.ref)?null:e.ref);
+  $('j_search').value=''; $('j_results').style.display='none';
+});
+function setLink(ref){
+  linkedRef = ref;
+  const c = $('j_link');
+  if(ref==null || ref===''){ c.style.display='none'; return; }
+  $('j_linkText').textContent = 'Linked to inventory item #' + ref;
+  c.style.display='inline-flex';
+}
+$('j_unlink').addEventListener('click', ()=>setLink(null));
+
+/* technicians + parts */
+function renderTechs(){
+  $('j_techs').innerHTML = jobTechs.map((t,i)=>`<div class="dyn-row tech">
+    <div><label>Name</label><input data-k="name" data-i="${i}" value="${esc(t.name)}"></div>
+    <div><label>Hours</label><input data-k="hours" data-i="${i}" type="number" step="0.5" min="0" value="${esc(t.hours)}"></div>
+    <div><label>Contact no.</label><input data-k="contact" data-i="${i}" type="tel" value="${esc(t.contact)}"></div>
+    ${jobTechs.length>1?`<button class="x-btn" data-rm="${i}" type="button">×</button>`:'<span></span>'}</div>`).join('');
+  $('addTech').style.display = jobTechs.length>=3 ? 'none':'inline-block';
+}
+function renderParts(){
+  $('j_parts').innerHTML = jobParts.map((p,i)=>`<div class="dyn-row part">
+    <div><label>Part</label><input data-k="name" data-i="${i}" value="${esc(p.name)}"></div>
+    <div><label>Qty</label><input data-k="qty" data-i="${i}" type="number" min="1" value="${esc(p.qty)}"></div>
+    <button class="x-btn" data-rm="${i}" type="button">×</button></div>`).join('');
+}
+$('j_techs').addEventListener('input', ev=>{ const i=ev.target.dataset.i; if(i!==undefined) jobTechs[i][ev.target.dataset.k]=ev.target.value; });
+$('j_techs').addEventListener('click', ev=>{ const r=ev.target.dataset.rm; if(r!==undefined){ jobTechs.splice(+r,1); renderTechs(); } });
+$('j_parts').addEventListener('input', ev=>{ const i=ev.target.dataset.i; if(i!==undefined) jobParts[i][ev.target.dataset.k]=ev.target.value; });
+$('j_parts').addEventListener('click', ev=>{ const r=ev.target.dataset.rm; if(r!==undefined){ jobParts.splice(+r,1); renderParts(); } });
+$('addTech').addEventListener('click', ()=>{ if(jobTechs.length<3){ jobTechs.push({name:'',hours:'',contact:''}); renderTechs(); } });
+$('addPart').addEventListener('click', ()=>{ jobParts.push({name:'',qty:'1'}); renderParts(); });
+
+const J_IDS = ['j_dept','j_level','j_room','j_name','j_model','j_serial','j_engr','j_complaint','j_before','j_fault','j_work','j_after','j_endName','j_endTitle'];
+function clearJobForm(){
+  J_IDS.forEach(id=>$(id).value=''); $('j_status').value='Open'; $('j_search').value='';
+  jobTechs=[{name:'',hours:'',contact:''}]; jobParts=[]; setLink(null); renderTechs(); renderParts();
+}
+function readJobForm(){
+  const status = $('j_status').value;
+  return {
+    dept:$('j_dept').value.trim(), level:$('j_level').value.trim(), room:$('j_room').value.trim(), name:$('j_name').value.trim(),
+    model:$('j_model').value.trim(), serial:$('j_serial').value.trim(), engr:$('j_engr').value.trim(), complaintNo:$('j_complaint').value.trim(),
+    stickerBefore:$('j_before').value, fault:$('j_fault').value.trim(), work:$('j_work').value.trim(),
+    techs: jobTechs.filter(t=>t.name.trim()||t.hours||t.contact.trim()).map(t=>({name:t.name.trim(),hours:t.hours,contact:t.contact.trim()})),
+    parts: jobParts.filter(p=>p.name.trim()).map(p=>({name:p.name.trim(),qty:p.qty||'1'})),
+    stickerAfter:$('j_after').value, endorsedName:$('j_endName').value.trim(), endorsedTitle:$('j_endTitle').value.trim(),
+    status, invRef: linkedRef==null?'':linkedRef
+  };
+}
+function validateJob(d){
+  if(!d.name||!d.dept||!d.fault){ toast('Equipment, department and fault detected are required.'); return false; }
+  if(d.status==='Completed' && (!d.work||!d.stickerAfter)){ toast('Completed cards need work done and a new sticker.'); return false; }
+  return true;
+}
+
+/* send now, or queue if offline. returns server result or null */
+async function sendOrQueue(payload){
+  if(online){
+    try{ return await pushToServer(payload); }
+    catch(err){ online=false; updateStatus(); }
+  }
+  const dbKey = await idbAddPending(payload);
+  pendingSync.push({dbKey, payload});
+  return null;
+}
+
+async function maybeUpdateInventory(job){
+  if(job.status!=='Completed' || !job.stickerAfter || job.invRef==='' || job.invRef==null || isLocal(job.invRef)) return;
+  const item = equipment.find(e=>String(e.ref)===String(job.invRef));
+  if(!item || item.cond===job.stickerAfter) return;
+  if(!confirm(`Update the condition of "${item.name}" in the inventory from ${item.cond} to ${job.stickerAfter}?`)) return;
+  const old = item.cond; item.cond = job.stickerAfter;
+  await idbPutEquipment(item); renderEqList();
+  const payload = {action:'update', ref:item.ref, dept:item.dept, room:item.room, name:item.name, type:item.type, model:item.model, serial:item.serial,
+    mfr:item.mfr, qty:item.qty, pdate:item.pdate, engr:item.engr, cond:job.stickerAfter, comment:item.comment, date:item.date, enteredBy:item.enteredBy};
+  const r = await sendOrQueue(payload);
+  toast(r ? `Inventory condition ${old} → ${job.stickerAfter}.` : 'Inventory update queued.');
+}
+
+$('saveJob').addEventListener('click', async ()=>{
+  const d = readJobForm(); if(!validateJob(d)) return;
+  const today = new Date().toISOString().slice(0,10);
+  const clientId = 'c' + Date.now() + '-' + Math.random().toString(36).slice(2,9);
+  const payload = {type:'job', ...d, date:today, enteredBy:currentUser||'Unknown', clientId, closedDate: d.status==='Completed'?today:''};
+  const tempNo = 'local-' + Date.now();
+  const local = {...payload, jobNo: tempNo};
+  jobs.push(local); await idbPutJob(local);
+  clearJobForm(); renderJobTable(); renderJobStats();
+  const r = await sendOrQueue(payload);
+  if(r){
+    await idbDeleteJob(tempNo); local.jobNo = r.jobNo; await idbPutJob(local);
+    renderJobTable(); toast('Job card #' + r.jobNo + ' saved.');
+  } else toast('Saved locally — will sync when online.');
+  await maybeUpdateInventory(local);
+});
+
+function startJobEdit(no){
+  const j = jobs.find(x=>String(x.jobNo)===String(no)); if(!j) return;
+  if(isLocal(j.jobNo)){ toast('Still syncing — try again in a moment.'); return; }
+  editingJob = j.jobNo;
+  document.querySelector('.subnav button[data-sub="new"]').click();
+  $('j_dept').value=j.dept||''; $('j_level').value=j.level||''; $('j_room').value=j.room||''; $('j_name').value=j.name||'';
+  $('j_model').value=j.model||''; $('j_serial').value=j.serial||''; $('j_engr').value=j.engr||''; $('j_complaint').value=j.complaintNo||'';
+  $('j_before').value=j.stickerBefore||''; $('j_fault').value=j.fault||''; $('j_work').value=j.work||'';
+  $('j_after').value=j.stickerAfter||''; $('j_endName').value=j.endorsedName||''; $('j_endTitle').value=j.endorsedTitle||''; $('j_status').value=j.status||'Open';
+  jobTechs = (j.techs&&j.techs.length)? j.techs.map(t=>({...t})) : [{name:'',hours:'',contact:''}];
+  jobParts = (j.parts||[]).map(p=>({...p}));
+  setLink(j.invRef===''||j.invRef==null?null:j.invRef); renderTechs(); renderParts();
+  $('jobFormTitle').textContent = 'Editing job card #' + j.jobNo;
+  $('saveJob').style.display='none'; $('saveJobEdit').style.display='inline-block'; $('cancelJobEdit').style.display='inline-block';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function exitJobEdit(){
+  editingJob=null; clearJobForm(); $('jobFormTitle').textContent='Job card';
+  $('saveJob').style.display='inline-block'; $('saveJobEdit').style.display='none'; $('cancelJobEdit').style.display='none';
+}
+$('cancelJobEdit').addEventListener('click', exitJobEdit);
+$('saveJobEdit').addEventListener('click', async ()=>{
+  const d = readJobForm(); if(!validateJob(d)) return;
+  const j = jobs.find(x=>String(x.jobNo)===String(editingJob)); if(!j){ exitJobEdit(); return; }
+  const closedDate = d.status==='Completed' ? (j.closedDate || new Date().toISOString().slice(0,10)) : '';
+  Object.assign(j, d, {closedDate});
+  await idbPutJob(j);
+  const payload = {type:'job', action:'update', jobNo:j.jobNo, ...d, date:j.date, enteredBy:j.enteredBy, closedDate};
+  exitJobEdit(); renderJobTable(); renderJobStats();
+  const r = await sendOrQueue(payload);
+  toast(r ? 'Job card #' + j.jobNo + ' updated.' : 'Update queued — will sync when online.');
+  await maybeUpdateInventory(j);
+});
+
+/* list */
+const techStr = j => (j.techs||[]).map(t=>t.name+(t.hours?` (${t.hours}h)`:'')).join(', ');
+const partsStr = j => (j.parts||[]).map(p=>p.name+' x'+p.qty).join('; ');
+function filteredJobs(){
+  const d=$('jf_dept').value, s=$('jf_status').value;
+  return jobs.filter(j=>(!d||j.dept===d)&&(!s||j.status===s)).slice().reverse();
+}
+function renderJobTable(){
+  const sel=$('jf_dept'), cur=sel.value;
+  sel.innerHTML='<option value="">All</option>'+[...new Set(jobs.map(j=>j.dept).filter(Boolean))].sort().map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('');
+  sel.value=cur;
+  const rows = filteredJobs();
+  $('jobInfo').textContent='('+rows.length+' shown)';
+  $('jobBody').innerHTML = rows.map(j=>`<tr>
+    <td class="ref-tag">${isLocal(j.jobNo)?'…':esc(j.jobNo)}</td><td>${esc(j.date)}</td><td><span class="badge ${esc(j.status)}">${esc(j.status)}</span></td>
+    <td>${esc(j.dept)}</td><td>${esc(j.name)}</td><td>${esc(j.serial||'—')}</td><td>${esc(j.engr||'—')}</td>
+    <td style="white-space:normal; min-width:160px;">${esc(j.fault)}</td><td>${esc(techStr(j)||'—')}</td>
+    <td>${j.stickerBefore?`<span class="chip ${esc(j.stickerBefore)}">${esc(j.stickerBefore)}</span>`:'—'} → ${j.stickerAfter?`<span class="chip ${esc(j.stickerAfter)}">${esc(j.stickerAfter)}</span>`:'—'}</td>
+    <td>${esc(j.enteredBy)}</td>
+    <td><button class="mini-btn" data-edit="${esc(j.jobNo)}">Edit</button><button class="mini-btn" data-pdf="${esc(j.jobNo)}">PDF</button></td></tr>`).join('')
+    || '<tr><td colspan="12" style="text-align:center; color:var(--slate); padding:20px;">No job cards yet.</td></tr>';
+}
+$('jf_dept').addEventListener('change', renderJobTable);
+$('jf_status').addEventListener('change', renderJobTable);
+$('jobBody').addEventListener('click', ev=>{
+  const e=ev.target.dataset.edit, p=ev.target.dataset.pdf;
+  if(e!==undefined) startJobEdit(e);
+  if(p!==undefined){ const j=jobs.find(x=>String(x.jobNo)===p); if(j) jobCardPdf(j); }
+});
+
+/* stats */
+function renderJobStats(){
+  const total=jobs.length, open=jobs.filter(j=>j.status==='Open').length, done=total-open;
+  const hrs = jobs.filter(j=>j.status==='Completed').map(j=>(j.techs||[]).reduce((a,t)=>a+(parseFloat(t.hours)||0),0)).filter(h=>h>0);
+  const avg = hrs.length ? (hrs.reduce((a,b)=>a+b,0)/hrs.length).toFixed(1) : '—';
+  $('jobNums').innerHTML = `<div class="num-card"><div class="v">${total}</div><div class="l">Total cards</div></div>
+    <div class="num-card"><div class="v" style="color:var(--amber)">${open}</div><div class="l">Open</div></div>
+    <div class="num-card"><div class="v" style="color:var(--good)">${done}</div><div class="l">Completed</div></div>
+    <div class="num-card"><div class="v">${avg}</div><div class="l">Avg hours / job</div></div>`;
+  const count=(arr)=>{ const m={}; arr.forEach(k=>{ if(k) m[k]=(m[k]||0)+1; }); return m; };
+  drawBars('jobDeptChart', Object.entries(count(jobs.map(j=>j.dept))).map(([label,value])=>({label,value})), null);
+  const pm={}; jobs.forEach(j=>(j.parts||[]).forEach(p=>{ const k=p.name.trim().toLowerCase(); if(k) pm[k]=(pm[k]||0)+(parseFloat(p.qty)||1); }));
+  drawBars('jobPartsChart', Object.entries(pm).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([label,value])=>({label,value})), null);
+  const dm=count(jobs.map(j=>j.date));
+  drawBars('jobTrendChart', Object.keys(dm).sort().map(label=>({label,value:dm[label]})), null);
+  const groups={}; jobs.forEach(j=>{ const k=(j.serial||j.engr||(j.name+'|'+j.dept)).toLowerCase(); (groups[k]=groups[k]||[]).push(j); });
+  const reps=Object.values(groups).filter(g=>g.length>=2).sort((a,b)=>b.length-a.length);
+  $('repeatList').innerHTML = reps.length ? `<table class="dash"><thead><tr><th>Equipment</th><th>Dept</th><th>Serial / Engr.</th><th>Cards</th><th>Job #s</th></tr></thead><tbody>`+
+    reps.map(g=>`<tr><td>${esc(g[0].name)}</td><td>${esc(g[0].dept)}</td><td>${esc(g[0].serial||g[0].engr||'—')}</td><td><b>${g.length}</b></td><td>${g.map(x=>isLocal(x.jobNo)?'…':esc(x.jobNo)).join(', ')}</td></tr>`).join('')+'</tbody></table>'
+    : '<div class="empty">No equipment has come back with repeat faults yet.</div>';
+}
+
+/* ---- Single job card PDF (paper-form layout) ---- */
+function jobCardPdf(j){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'pt', format:'a4'});
+  const M=36, W=595-2*M; let y=M;
+  doc.setDrawColor(0); doc.setLineWidth(0.7); doc.setTextColor(0);
+  const ensure = h => { if(y+h>805){ doc.addPage(); y=M; } };
+  function cell(x,w,h,label,val){
+    doc.rect(x,y,w,h); doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(90); doc.text(label.toUpperCase(),x+5,y+10);
+    doc.setTextColor(0); doc.setFontSize(10); doc.setFont('helvetica','bold');
+    doc.text(doc.splitTextToSize(String(val||''),w-10).slice(0,2),x+5,y+23);
+  }
+  function row3(a,b,c,h=34){ ensure(h); const w=W/3; [a,b,c].forEach((p,i)=>cell(M+i*w,w,h,p[0],p[1])); y+=h; }
+  doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text('MBARARA REGIONAL REFERRAL HOSPITAL',M+W/2,y+10,{align:'center'});
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text('MRRH Biomedical Workshop',M+W/2,y+24,{align:'center'});
+  doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text('JOB CARD',M+W/2,y+44,{align:'center'});
+  doc.setFontSize(10); doc.text('Job Card No.: '+(isLocal(j.jobNo)?'(pending)':j.jobNo),M+W,y+44,{align:'right'});
+  y+=56;
+  row3(['Department',j.dept],['Level',j.level],['Room',j.room]);
+  row3(['Equipment',j.name],['Model',j.model],['Serial No.',j.serial]);
+  row3(['Engravement #',j.engr],['Complaint form no.',j.complaintNo],['Date',j.date]);
+  function sticker(label,sel,extra){
+    ensure(30); doc.rect(M,y,W,30); doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text(label,M+6,y+18);
+    ['A','B','C','D','E','F'].forEach((L,i)=>{ const cx=M+190+i*32; doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text(L,cx,y+19,{align:'center'}); if(L===sel) doc.circle(cx,y+15.5,9); });
+    if(extra){ doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text(extra,M+W-6,y+18,{align:'right'}); }
+    y+=30;
+  }
+  sticker('Sticker on equipment',j.stickerBefore,'Status: '+j.status);
+  function box(label,text,minH){
+    const lines = doc.splitTextToSize(String(text||''),W-12); const h=Math.max(minH,20+lines.length*11.5);
+    ensure(h); doc.rect(M,y,W,h); doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(90); doc.text(label.toUpperCase(),M+5,y+10);
+    doc.setTextColor(0); doc.setFontSize(10); doc.text(lines,M+6,y+23); y+=h;
+  }
+  box('Fault detected',j.fault,60); box('Work done details',j.work,90);
+  const tech=(j.techs||[]).map((t,i)=>[i+1,t.name,t.hours,t.contact]); while(tech.length<3) tech.push([tech.length+1,'','','']);
+  ensure(90);
+  doc.autoTable({startY:y,margin:{left:M,right:M},head:[['#','Technician name','Hours spent','Contact no.']],body:tech,theme:'grid',
+    styles:{fontSize:9,cellPadding:5,lineColor:[0,0,0],lineWidth:0.7,textColor:0,minCellHeight:20},headStyles:{fillColor:[64,64,64],textColor:255},columnStyles:{0:{cellWidth:28}}});
+  y=doc.lastAutoTable.finalY;
+  const parts=(j.parts||[]).map((p,i)=>[i+1,p.name,p.qty]); while(parts.length<5) parts.push([parts.length+1,'','']);
+  ensure(60+parts.length*20);
+  doc.autoTable({startY:y,margin:{left:M,right:M},head:[['#','Spare parts used','Qty']],body:parts,theme:'grid',
+    styles:{fontSize:9,cellPadding:5,lineColor:[0,0,0],lineWidth:0.7,textColor:0,minCellHeight:20},headStyles:{fillColor:[64,64,64],textColor:255},columnStyles:{0:{cellWidth:28},2:{cellWidth:60}}});
+  y=doc.lastAutoTable.finalY;
+  sticker('New equipment sticker',j.stickerAfter,'');
+  ensure(34); cell(M,W*0.55,34,'Endorsed by (name)',j.endorsedName); cell(M+W*0.55,W*0.45,34,'Title',j.endorsedTitle); y+=34;
+  ensure(70); doc.rect(M,y,W/2,70); doc.rect(M+W/2,y,W/2,70); doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(90);
+  doc.text('SIGNATURE',M+5,y+10); doc.text('HOSPITAL STAMP & DATE',M+W/2+5,y+10); y+=70;
+  doc.setTextColor(0); doc.setFontSize(8); doc.text('Entered by '+(j.enteredBy||'')+'  ·  '+(j.date||''),M,y+14);
+  doc.save('MRRH_JobCard_'+(isLocal(j.jobNo)?'pending':j.jobNo)+'.pdf'); toast('Job card PDF downloaded.');
+}
+
+/* ---- Register exports ---- */
+const REG_HEAD=['Job #','Date','Status','Department','Level','Room','Equipment','Model','Serial No.','Engravement #','Complaint form','Sticker before','Fault detected','Work done','Technicians','Spare parts','Sticker after','Endorsed by','Entered by'];
+const regRow = j => [isLocal(j.jobNo)?'':j.jobNo,j.date,j.status,j.dept,j.level,j.room,j.name,j.model,j.serial,j.engr,j.complaintNo,j.stickerBefore,j.fault,j.work,techStr(j),partsStr(j),j.stickerAfter,[j.endorsedName,j.endorsedTitle].filter(Boolean).join(', '),j.enteredBy];
+$('jobsExcel').addEventListener('click', async ()=>{
+  const rows=filteredJobs().reverse(); if(!rows.length){ toast('No job cards to export.'); return; }
+  const wb=new ExcelJS.Workbook(), ws=wb.addWorksheet('Job Cards'); const COLS=REG_HEAD.length;
+  ws.columns=[8,12,11,18,8,10,20,14,16,14,14,9,30,30,26,26,9,22,14].map(width=>({width}));
+  const bd={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};
+  ['MBARARA REGIONAL REFERRAL HOSPITAL','Job Card Register','MRRH Biomedical Workshop','Generated: '+new Date().toISOString().slice(0,10)].forEach((t,i)=>{
+    ws.mergeCells(i+1,1,i+1,COLS); const c=ws.getCell(i+1,1); c.value=t; c.font={bold:i===0,size:11};
+    c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF00FFFF'}}; for(let k=1;k<=COLS;k++) ws.getCell(i+1,k).border=bd; });
+  const hr=ws.getRow(6); REG_HEAD.forEach((h,i)=>{ const c=hr.getCell(i+1); c.value=h; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF404040'}}; c.font={bold:true,color:{argb:'FFFFFFFF'}}; c.border=bd; });
+  rows.forEach((j,ri)=>{ const r=ws.getRow(7+ri); regRow(j).forEach((v,i)=>{ const c=r.getCell(i+1); c.value=v; c.border=bd; c.alignment={vertical:'top',wrapText:true}; }); });
+  const buf=await wb.xlsx.writeBuffer(); const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([buf],{type:'application/octet-stream'})); a.download='MRRH_JobCards_'+new Date().toISOString().slice(0,10)+'.xlsx'; a.click(); toast('Excel file downloaded.');
+});
+$('jobsPdf').addEventListener('click', ()=>{
+  const rows=filteredJobs().reverse(); if(!rows.length){ toast('No job cards to export.'); return; }
+  const { jsPDF } = window.jspdf; const doc=new jsPDF({orientation:'landscape',unit:'pt',format:'a4'}); const W=doc.internal.pageSize.getWidth();
+  doc.setFillColor(0,255,255); doc.rect(30,20,W-60,50,'F'); doc.setDrawColor(0); doc.rect(30,20,W-60,50);
+  doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text('MBARARA REGIONAL REFERRAL HOSPITAL',36,38);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text('Job Card Register  ·  MRRH Biomedical Workshop',36,52); doc.text('Generated: '+new Date().toISOString().slice(0,10),36,64);
+  doc.autoTable({startY:78,head:[['Job #','Date','Status','Dept','Equipment','Serial','Engr. #','Fault','Work done','Technicians','Parts','Before','After','By']],
+    body:rows.map(j=>{const r=regRow(j); return [r[0],r[1],r[2],r[3],r[6],r[8],r[9],r[12],r[13],r[14],r[15],r[11],r[16],r[18]];}),
+    theme:'grid',styles:{fontSize:6.5,cellPadding:3,lineColor:[0,0,0],lineWidth:0.5},headStyles:{fillColor:[64,64,64],textColor:255,fontStyle:'bold'}});
+  doc.save('MRRH_JobCards_'+new Date().toISOString().slice(0,10)+'.pdf'); toast('PDF downloaded.');
+});
+
+renderTechs(); renderParts();
 updateStatus();
 $('exDate').value = new Date().toISOString().slice(0,10);
 loadFromServer();
