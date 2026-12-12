@@ -69,8 +69,8 @@
   .eq-row span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .ref-tag{font-family:var(--mono); font-weight:600; color:var(--slate); font-size:11px;}
   .chip{display:inline-flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:11px; font-weight:700; width:24px; height:20px; border-radius:3px; color:#fff;}
-  .chip.A{background:var(--good);} .chip.B{background:#5C8A52;} .chip.C{background:var(--amber);}
-  .chip.D{background:var(--alert);} .chip.E{background:var(--slate);} .chip.F{background:#7A2E2E;}
+  .chip.A{background:#1F8A4C;} .chip.B{background:#1E90C8;} .chip.C{background:#2B2B33;}
+  .chip.D{background:#F2D21B; color:#222;} .chip.E{background:#E0394F;} .chip.F{background:#fff; color:#E0394F; border:1.5px solid #E0394F;}
   .del-btn{background:none; border:none; color:var(--slate); cursor:pointer; font-size:14px;}
   .del-btn:hover{color:var(--alert);}
   .empty{text-align:center; padding:36px 10px; color:var(--slate); font-size:13px; border:1px dashed var(--line); border-radius:6px;}
@@ -200,12 +200,12 @@
         <div class="field">
           <label>Condition</label>
           <select id="f_cond">
-            <option value="A">A — Good and in Use</option>
-            <option value="B">B — Functional, needs minor repair</option>
-            <option value="C">C — Not functional, repairable</option>
-            <option value="D">D — Not functional, unrepairable</option>
-            <option value="E">E — Not installed</option>
-            <option value="F">F — Missing or stolen</option>
+            <option value="A">A — Good and in use</option>
+            <option value="B">B — Good but not in use</option>
+            <option value="C">C — In use but needs repair</option>
+            <option value="D">D — In use but needs replacement</option>
+            <option value="E">E — Out of order but repairable</option>
+            <option value="F">F — Out of order, should be replaced</option>
           </select>
         </div>
       </div>
@@ -307,7 +307,7 @@
         <div class="grid cols-3">
           <div class="field"><label>Engravement #</label><input id="j_engr" /></div>
           <div class="field"><label>Complaint form no.</label><input id="j_complaint" /></div>
-          <div class="field"><label>Sticker on equipment</label><select id="j_before"><option value="">— none —</option><option value="A">A — Good and in Use</option><option value="B">B — Functional, needs minor repair</option><option value="C">C — Not functional, repairable</option><option value="D">D — Not functional, unrepairable</option><option value="E">E — Not installed</option><option value="F">F — Missing or stolen</option></select></div>
+          <div class="field"><label>Sticker on equipment</label><select id="j_before"><option value="">— none —</option><option value="A">A — Good and in use</option><option value="B">B — Good but not in use</option><option value="C">C — In use but needs repair</option><option value="D">D — In use but needs replacement</option><option value="E">E — Out of order but repairable</option><option value="F">F — Out of order, should be replaced</option></select></div>
         </div>
         <div class="field"><label>Fault detected <span class="req">*</span></label><textarea id="j_fault"></textarea></div>
         <div class="field"><label>Work done details</label><textarea id="j_work"></textarea></div>
@@ -321,7 +321,7 @@
         <div class="btn-row" style="margin:0 0 16px;"><button class="btn ghost" id="addPart" type="button">+ Spare part</button></div>
 
         <div class="grid cols-3">
-          <div class="field"><label>New equipment sticker</label><select id="j_after"><option value="">— none —</option><option value="A">A — Good and in Use</option><option value="B">B — Functional, needs minor repair</option><option value="C">C — Not functional, repairable</option><option value="D">D — Not functional, unrepairable</option><option value="E">E — Not installed</option><option value="F">F — Missing or stolen</option></select></div>
+          <div class="field"><label>New equipment sticker</label><select id="j_after"><option value="">— none —</option><option value="A">A — Good and in use</option><option value="B">B — Good but not in use</option><option value="C">C — In use but needs repair</option><option value="D">D — In use but needs replacement</option><option value="E">E — Out of order but repairable</option><option value="F">F — Out of order, should be replaced</option></select></div>
           <div class="field"><label>Endorsed by (name)</label><input id="j_endName" /></div>
           <div class="field"><label>Endorsed by (title)</label><input id="j_endTitle" /></div>
         </div>
@@ -429,8 +429,7 @@ if('serviceWorker' in navigator){
 /* ---- Load real data: try the server first, fall back to local cache if offline ---- */
 async function loadFromServer(){
   try{
-    const res = await fetch(API_URL + '?api=all&t=' + Date.now(), {cache:'no-store'});
-    const json = await res.json();
+    const json = await fetchAll();
     if(json.ok){
       equipment = json.data.map(e=>({...e, qty: e.qty || 1}));
       await idbClearEquipment();
@@ -465,13 +464,22 @@ async function loadPendingFromIDB(){
 
 /* ---- Background poll: picks up changes made by teammates or directly on the sheet,
    without anyone needing to manually refresh. Keeps any not-yet-synced local entries visible. ---- */
+async function fetchAll(){
+  try{
+    const r = await fetch(API_URL + '?api=all&t=' + Date.now(), {cache:'no-store'});
+    const j = await r.json();
+    if(j && j.ok) return j;
+  }catch(e){}
+  // older backend (or hiccup): fall back to inventory-only
+  const r2 = await fetch(API_URL + '?api=data&t=' + Date.now(), {cache:'no-store'});
+  return await r2.json();
+}
 let isPolling = false;
 async function pollServer(){
   if(isPolling) return;
   isPolling = true;
   try{
-    const res = await fetch(API_URL + '?api=all&t=' + Date.now(), {cache:'no-store'});
-    const json = await res.json();
+    const json = await fetchAll();
     if(json.ok){
       online = true;
       if(json.jobs){
@@ -501,7 +509,7 @@ async function pushToServer(payload){
     body: JSON.stringify(payload)
   });
   const json = await res.json();
-  if(!json.ok) throw new Error(json.error || 'Unknown server error');
+  if(!json.ok){ const e = new Error(json.error || 'Unknown server error'); e.server = true; throw e; }
   return json;
 }
 
@@ -512,17 +520,22 @@ async function trySync(){
   if(pendingSync.length===0) return;
   const queue = pendingSync.slice();
   let failures = [];
+  let lastErr = '';
+  let serverRejected = false;
   let anySuccess = false;
   for(const item of queue){
     try{ await pushToServer(item.payload); await idbDeletePending(item.dbKey); anySuccess = true; }
-    catch(err){ failures.push(item); }
+    catch(err){
+      if(err.server && /not found/i.test(err.message)){ await idbDeletePending(item.dbKey); toast('Dropped an edit the server can no longer find (' + err.message.slice(0,50) + ').'); continue; }
+      failures.push(item); lastErr = err.message || String(err); if(err.server) serverRejected = true;
+    }
   }
   pendingSync = failures;
   if(anySuccess) online = true;
-  else if(failures.length>0) online = false;
+  else if(failures.length>0 && !serverRejected) online = false;
   updateStatus();
   if(failures.length===0 && anySuccess){ toast('All queued entries synced.'); loadFromServer(); }
-  else if(failures.length>0) toast(failures.length + ' item(s) still queued — will retry.');
+  else if(failures.length>0) toast(failures.length + ' item(s) still queued — ' + (lastErr ? lastErr.slice(0,90) : 'will retry.'));
 }
 setInterval(trySync, 8000); // check every 8s, well under the 30s requirement
 
@@ -670,17 +683,17 @@ function renderEqList(){
 function renderDashboard(){
   const total = equipment.length;
   const working = equipment.filter(e=>e.cond==='A').length;
-  const needsRepair = equipment.filter(e=>['B','C'].includes(e.cond)).length;
+  const needsRepair = equipment.filter(e=>['C','E'].includes(e.cond)).length;
   const dead = equipment.filter(e=>['D','F'].includes(e.cond)).length;
   $('numCards').innerHTML = `
     <div class="num-card"><div class="v">${total}</div><div class="l">Total items</div></div>
-    <div class="num-card"><div class="v" style="color:var(--good)">${working}</div><div class="l">Good / in use</div></div>
+    <div class="num-card"><div class="v" style="color:var(--good)">${working}</div><div class="l">Good and in use</div></div>
     <div class="num-card"><div class="v" style="color:var(--amber)">${needsRepair}</div><div class="l">Needs repair</div></div>
-    <div class="num-card"><div class="v" style="color:var(--alert)">${dead}</div><div class="l">Unrepairable / missing</div></div>
+    <div class="num-card"><div class="v" style="color:var(--alert)">${dead}</div><div class="l">Replace / dispose</div></div>
   `;
 
   drawBars('condChart', ['A','B','C','D','E','F'].map(c=>({label:c, value:equipment.filter(e=>e.cond===c).length})),
-    {A:'#2F7A4D',B:'#5C8A52',C:'#D98E2B',D:'#B5482F',E:'#44607A',F:'#7A2E2E'});
+    {A:'#1F8A4C',B:'#1E90C8',C:'#2B2B33',D:'#F2D21B',E:'#E0394F',F:'#B5482F'});
 
   const deptCounts = {};
   equipment.forEach(e=>{ deptCounts[e.dept]=(deptCounts[e.dept]||0)+1; });
@@ -737,8 +750,8 @@ $('clearAllDepts').addEventListener('click', ()=>document.querySelectorAll('.dep
 function getSelectedDepts(){ return Array.from(document.querySelectorAll('.deptCheck:checked')).map(c=>c.value); }
 
 const TYPE_LEGEND = 'ME = Medical Equipment | MF = Medical Furniture | MI = Medical Instrument | HP = Hospital Plant';
-const COND_LEGEND_1 = 'A = Good and in use | B = Functional needs repair | C = Not functional but repairable';
-const COND_LEGEND_2 = 'D = Not functional unrepairable | E = Not installed | F = Missing or stolen';
+const COND_LEGEND_1 = 'A = Good and in use | B = Good but not in use | C = In use but needs repair';
+const COND_LEGEND_2 = 'D = In use but needs replacement | E = Out of order but repairable | F = Out of order, should be replaced';
 
 /* Export: real .xlsx binary with proper cell styling (works on desktop AND mobile) */
 $('exportExcel').addEventListener('click', async ()=>{
